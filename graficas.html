@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Sociodemográfico Anonimizado · Trabajo Social (UCA)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --primary: #1f4e79;
+      --secondary: #2e8b8b;
+      --accent: #e07a5f;
+      --text: #22303c;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.8rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid var(--border);
+    }
+
+    header h1 {
+      color: var(--primary);
+      font-size: 1.85rem;
+      margin-bottom: 0.35rem;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      transition: transform 0.2s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .kpi-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 0.25rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 560px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      color: var(--primary);
+      margin-bottom: 0.9rem;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+
+    #error-box {
+      display: none;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1.5rem;
+    }
+
+    footer {
+      margin-top: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Análisis Sociodemográfico Anonimizado</h1>
+      <p>Visualización dinámica desde <code>./datos/datos.csv</code> · Contexto territorial de la provincia de Cádiz (Trabajo Social, UCA).</p>
+    </header>
+
+    <div id="error-box"></div>
+
+    <section class="kpis">
+      <div class="kpi-card">
+        <div class="kpi-label">Total de personas usuarias</div>
+        <div class="kpi-value" id="kpi-total">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Edad media</div>
+        <div class="kpi-value" id="kpi-edad">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Municipios representados</div>
+        <div class="kpi-value" id="kpi-municipios">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tasa de desempleo (muestra)</div>
+        <div class="kpi-value" id="kpi-desempleo">—</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Distribución por población</h2>
+        <div class="chart-wrapper">
+          <canvas id="chartPoblacion"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Situación laboral (categorías agrupadas)</h2>
+        <div class="chart-wrapper">
+          <canvas id="chartLaboral"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Distribución por grupos de edad</h2>
+        <div class="chart-wrapper">
+          <canvas id="chartEdades"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Situación laboral por municipio</h2>
+        <div class="chart-wrapper">
+          <canvas id="chartCruce"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Datos anonimizados con fines académicos. Las etiquetas con variante de género (Activo/a, Desempleado/a, Jubilado/a) se agrupan automáticamente para el análisis estadístico.
+    </footer>
+  </div>
+
+  <script>
+    const COLORS = ['#1f4e79', '#2e8b8b', '#e07a5f', '#f2cc8f', '#6d597a'];
+
+    function normalizarSituacion(valor) {
+      const s = valor.trim().toLowerCase();
+      if (s.startsWith('activ')) return 'Activo/a';
+      if (s.startsWith('desemplead')) return 'Desempleado/a';
+      if (s.startsWith('jubilad')) return 'Jubilado/a';
+      if (s.startsWith('estudiant')) return 'Estudiante';
+      return valor.trim();
+    }
+
+    function obtenerRangoEdad(edad) {
+      if (edad <= 17) return 'Menores (≤17)';
+      if (edad <= 29) return 'Jóvenes (18-29)';
+      if (edad <= 49) return 'Adultos (30-49)';
+      if (edad <= 64) return 'Adultos mayores (50-64)';
+      return 'Mayores (65+)';
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const delimiter = lines[0].includes(';') ? ';' : ',';
+      const rows = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(delimiter).map(c => c.replace(/^"|"$/g, '').trim());
+        if (cols.length >= 4) {
+          rows.push({
+            id: cols[0],
+            poblacion: cols[1],
+            situacionOriginal: cols[2],
+            situacion: normalizarSituacion(cols[2]),
+            edad: Number(cols[3])
+          });
+        }
+      }
+      return rows;
+    }
+
+    function renderizarDashboard(datos) {
+      // KPIs
+      const total = datos.length;
+      const edadMedia = (datos.reduce((acc, d) => acc + d.edad, 0) / total).toFixed(1);
+      const municipios = [...new Set(datos.map(d => d.poblacion))];
+      const desempleados = datos.filter(d => d.situacion === 'Desempleado/a').length;
+      const pctDesempleo = ((desempleados / total) * 100).toFixed(1);
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-edad').textContent = `${edadMedia} años`;
+      document.getElementById('kpi-municipios').textContent = municipios.length;
+      document.getElementById('kpi-desempleo').textContent = `${pctDesempleo}%`;
+
+      // Conteos por población
+      const conteoPob = {};
+      municipios.forEach(m => conteoPob[m] = 0);
+      datos.forEach(d => conteoPob[d.poblacion]++);
+
+      new Chart(document.getElementById('chartPoblacion'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(conteoPob),
+          datasets: [{
+            label: 'Personas usuarias',
+            data: Object.values(conteoPob),
+            backgroundColor: COLORS.slice(0, municipios.length),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 1200, easing: 'easeOutQuart' },
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+
+      // Conteos por situación laboral
+      const categorias = ['Activo/a', 'Estudiante', 'Desempleado/a', 'Jubilado/a'];
+      const conteoLab = categorias.map(cat => datos.filter(d => d.situacion === cat).length);
+
+      new Chart(document.getElementById('chartLaboral'), {
+        type: 'doughnut',
+        data: {
+          labels: categorias,
+          datasets: [{
+            data: conteoLab,
+            backgroundColor: COLORS.slice(0, 4),
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { animateRotate: true, animateScale: true, duration: 1300 },
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+
+      // Conteos por rangos de edad
+      const ordenRangos = [
+        'Menores (≤17)',
+        'Jóvenes (18-29)',
+        'Adultos (30-49)',
+        'Adultos mayores (50-64)',
+        'Mayores (65+)'
+      ];
+      const conteoEdad = ordenRangos.map(r => datos.filter(d => obtenerRangoEdad(d.edad) === r).length);
+
+      new Chart(document.getElementById('chartEdades'), {
+        type: 'bar',
+        data: {
+          labels: ordenRangos,
+          datasets: [{
+            label: 'Frecuencia',
+            data: conteoEdad,
+            backgroundColor: '#2e8b8b',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 1200, easing: 'easeOutBounce' },
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+
+      // Cruce: Situación laboral por municipio (barras apiladas)
+      const datasetsCruce = categorias.map((cat, idx) => ({
+        label: cat,
+        data: municipios.map(m => datos.filter(d => d.poblacion === m && d.situacion === cat).length),
+        backgroundColor: COLORS[idx]
+      }));
+
+      new Chart(document.getElementById('chartCruce'), {
+        type: 'bar',
+        data: {
+          labels: municipios,
+          datasets: datasetsCruce
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 1300, easing: 'easeOutQuart' },
+          scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          },
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+    }
+
+    fetch('./datos/datos.csv')
+      .then(response => {
+        if (!response.ok) throw new Error('No se pudo cargar ./datos/datos.csv');
+        return response.text();
+      })
+      .then(text => {
+        const datos = parseCSV(text);
+        if (datos.length === 0) throw new Error('El archivo CSV está vacío o no tiene el formato esperado.');
+        renderizarDashboard(datos);
+      })
+      .catch(err => {
+        const box = document.getElementById('error-box');
+        box.style.display = 'block';
+        box.innerHTML = `<strong>Error al cargar los datos:</strong> ${err.message}.<br>
+          Si estás abriendo el archivo en local, usa la extensión <em>Live Server</em> en Visual Studio Code (el protocolo <code>file://</code> bloquea la lectura de archivos CSV externos). En GitHub Pages funcionará automáticamente.`;
+      });
+  </script>
+</body>
+</html>
